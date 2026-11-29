@@ -1,21 +1,40 @@
 import os
 import numpy as np
-import pydantic as pd
+import pydantic as pd, RootModel
 from pathlib import Path
-import params_registry
+# import params_registry
+from enum import IntEnum, StrEnum
+from pydantic import RootModel
+from typing import Annotated, Literal
+# TO ADD A NEW KERNEL FUNCTION:
+# 1. CREATE NAME IN KERNELNAMES 
+# 2. REGISTER THE KERNEL FUNCTION FOR WORKERS TO CALL
+# 3. REGISTER THE PARAMS FOR COORDINATOR
 
-CHUNK_SIZE = os.environ.get("CHUNK_SIZE", 1000) 
+
+class KernelNames(StrEnum):
+    PI = "pi"
+
+class KernelMetaDataSchema(pd.BaseModel):
+    job_id: str
+    chunk_id: int
+    chunk_size: int
+    entropy: int
+    retries: int
+    timeout: int
+
+
+
+# REGISTRY
 KERNEL_REGISTRY= {}
-
-def register_kernel(name: str):
+def register_kernel(kernel_name: KernelNames):
     def wrapper(func):
-        KERNEL_REGISTRY[name] = func
+        KERNEL_REGISTRY[kernel_name] = func
         return func
     return wrapper
 
-
-@register_kernel("pi")
-def pi(job, params) -> int:
+@register_kernel(KernelNames.PI)
+def pi(job) -> int:
     # Create randomized x,y values between (0,1) using seed so the randomization is deterministic. 
     # Its possible for jobs to be retried if the worker takes a long time to process them and lease expires. 
     # So we achieve idempotency if a duplicate job is added to results
@@ -33,4 +52,26 @@ def pi(job, params) -> int:
         else:
             square += 1
     return 4 * (circle/square)
+
+
+
+# PARAMS
+KernelParams = Annotated[
+    PiParams,
+    Field(discriminator="kernel_name"),
+]
+class ParamsRegistry = (RootModel[dict[str, KernelParams]]):
+
+def register_params():
+    def wrapper(params):
+        ParamsRegistry[params.kernel_name] = params
+        return params
+    return wrapper
+
+
+@register_params()
+class PiParams(pd.BaseModel):
+    kernel_name: str = KernelNames.PI
+    dummy: str = "dumbo"
+
 
