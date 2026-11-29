@@ -3,27 +3,8 @@ import numpy as np
 import pydantic as pd, RootModel
 from pathlib import Path
 # import params_registry
-from enum import IntEnum, StrEnum
 from pydantic import RootModel
 from typing import Annotated, Literal
-# TO ADD A NEW KERNEL FUNCTION:
-# 1. CREATE NAME IN KERNELNAMES 
-# 2. REGISTER THE KERNEL FUNCTION FOR WORKERS TO CALL
-# 3. REGISTER THE PARAMS FOR COORDINATOR
-
-
-class KernelNames(StrEnum):
-    PI = "pi"
-
-class KernelMetaDataSchema(pd.BaseModel):
-    job_id: str
-    chunk_id: int
-    chunk_size: int
-    entropy: int
-    retries: int
-    timeout: int
-
-
 
 # REGISTRY
 KERNEL_REGISTRY= {}
@@ -54,24 +35,5 @@ def pi(job) -> int:
     return 4 * (circle/square)
 
 
-
-# PARAMS
-KernelParams = Annotated[
-    PiParams,
-    Field(discriminator="kernel_name"),
-]
-class ParamsRegistry = (RootModel[dict[str, KernelParams]]):
-
-def register_params():
-    def wrapper(params):
-        ParamsRegistry[params.kernel_name] = params
-        return params
-    return wrapper
-
-
-@register_params()
-class PiParams(pd.BaseModel):
-    kernel_name: str = KernelNames.PI
-    dummy: str = "dumbo"
 
 
